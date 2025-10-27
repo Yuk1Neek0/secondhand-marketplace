@@ -1,0 +1,24 @@
+# Web framework
+Flask==3.0.3
+flask-cors==4.0.0
+flask-jwt-extended==4.6.0
+flask-smorest==0.43.0
+Flask-SQLAlchemy==3.1.1
+Flask-APScheduler==1.13.1
+# Database ORM
+SQLAlchemy==2.0.36
+# Use psycopg2-binary for local/dev (precompiled, no pg_config needed)
+# In production, psycopg2 (compiled from source) is often recommended
+psycopg2-binary==2.9.9
+
+# Database migrations
+alembic==1.14.0
+
+# Environment variables
+python-dotenv==1.0.1
+
+# Phone number formatting/validation
+phonenumbers==8.13.48
+
+# Scheduler for background jobs
+APScheduler==3.10.4
