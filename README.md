@@ -14,28 +14,32 @@ A modern secondhand marketplace platform with OTP authentication, negotiation sy
 ## Tech Stack
 
 ### Backend
-- **Python 3.11+** with Flask
+- **Python 3.11+** with Flask 3.0
 - **PostgreSQL** database
 - **Flask-JWT-Extended** for authentication
-- **Flask-Smorest** for REST API
-- **SQLAlchemy** ORM
+- **Flask-Smorest** for REST API with Swagger documentation
+- **SQLAlchemy 2.0** ORM
+- **Flask-Migrate** for database migrations
 - **APScheduler** for background jobs
-- **Alembic** for database migrations
+- **psycopg** - Modern PostgreSQL driver (Python 3.13+ compatible)
 
 ### Frontend
-- **React 18** with TypeScript
-- **Vite** build tool
-- **React Router** for navigation
+- **React 19** with TypeScript
+- **Vite 7** build tool
+- **React Router 7** for navigation
 - **Tailwind CSS v4** for styling
-- **Fetch API** for HTTP requests
+- **Native Fetch API** for HTTP requests
 
 ## Prerequisites
 
 Before setting up, ensure you have:
 
 - **Python 3.11+** installed ([Download](https://www.python.org/downloads/))
+  - Tested with Python 3.13+
 - **Node.js 18+** and npm installed ([Download](https://nodejs.org/))
+  - Tested with Node.js 22+
 - **PostgreSQL 14+** installed and running ([Download](https://www.postgresql.org/download/))
+  - Tested with PostgreSQL 18+
 - **Git** installed ([Download](https://git-scm.com/downloads))
 
 ## Setup Instructions
@@ -49,10 +53,10 @@ cd second-hand
 
 ### 2. Database Setup
 
-#### Create PostgreSQL Database
+#### Option A: Manual Database Creation
 
 ```bash
-# Login to PostgreSQL
+# Login to PostgreSQL (will prompt for password)
 psql -U postgres
 
 # Create database
@@ -65,6 +69,10 @@ GRANT ALL PRIVILEGES ON DATABASE secondhand_db TO secondhand_user;
 # Exit psql
 \q
 ```
+
+#### Option B: Automatic Database Creation (Recommended)
+
+The database tables will be created automatically when you first run the application. Just ensure PostgreSQL is running and the DATABASE_URL in `.env` is correct.
 
 ### 3. Backend Setup
 
@@ -84,31 +92,30 @@ source .venv/bin/activate
 # Install dependencies
 pip install -r requirements.txt
 
-# Copy environment variables template
-cp .env.example .env
+# Copy environment variables template (Windows)
+copy .env.example .env
+# On macOS/Linux:
+# cp .env.example .env
 
 # Edit .env file with your configuration
-# Set DATABASE_URL to your PostgreSQL connection string
-# Example: postgresql://postgres:password@localhost:5432/secondhand_db
+# IMPORTANT: Update DATABASE_URL with your PostgreSQL credentials
+# For psycopg (modern driver):
+# DATABASE_URL=postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/secondhand_db
 ```
 
-#### Run Database Migrations
-
-```bash
-# Initialize migrations (if not already done)
-flask db init
-
-# Run migrations to create tables
-flask db upgrade
-```
+**Important Notes:**
+- The `.env.example` uses `postgresql://` but the actual `.env` should use `postgresql+psycopg2://` for compatibility
+- Replace `YOUR_PASSWORD` with your actual PostgreSQL password
+- Flask-Migrate is installed but database tables are created automatically via SQLAlchemy
 
 #### Start Backend Server
 
 ```bash
-# Development mode
+# Make sure you're in the server directory with venv activated
 python app.py
 
 # The server will start on http://localhost:5000
+# Database tables will be created automatically on first run
 ```
 
 ### 4. Frontend Setup
@@ -121,9 +128,12 @@ cd secondhand-fe
 npm install
 
 # Copy environment variables template
-cp .env.example .env
+# On Windows:
+copy .env.example .env
+# On macOS/Linux:
+# cp .env.example .env
 
-# Edit .env if needed (default points to localhost:5000)
+# No need to edit .env - defaults point to localhost:5000
 ```
 
 #### Start Frontend Development Server
@@ -133,6 +143,8 @@ npm run dev
 
 # The app will start on http://localhost:5173
 ```
+
+**Note:** The frontend uses Vite 7 with React 19, which provides hot module replacement (HMR) for fast development.
 
 ## Project Structure
 
@@ -183,15 +195,28 @@ second-hand/
 ### Backend (.env)
 
 ```bash
-DATABASE_URL=postgresql://username:password@localhost:5432/secondhand_db
-JWT_SECRET_KEY=your-super-secret-jwt-key-change-this
+# Database Configuration
+# IMPORTANT: Use postgresql+psycopg2:// for proper driver routing
+DATABASE_URL=postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/secondhand_db
+
+# JWT Secret Key (generate a random string for production)
+JWT_SECRET_KEY=your-super-secret-jwt-key-change-this-in-production
+
+# Development Mode (prints OTP to console)
 DEV_MODE=true
+
+# Server Configuration
+FLASK_APP=app.py
+FLASK_ENV=development
 ```
 
 ### Frontend (.env)
 
 ```bash
+# API Base URL
 VITE_API_BASE=http://localhost:5000
+
+# Auth Endpoints (configured in backend routes)
 VITE_AUTH_OTP_PATH=/auth/otp/request
 VITE_AUTH_VERIFY_PATH=/auth/otp/verify
 ```
@@ -275,44 +300,86 @@ npm test
 ## Troubleshooting
 
 ### Database Connection Errors
+
+**Error: "psycopg.OperationalError: connection failed"**
 ```bash
-# Check PostgreSQL is running
-# On Windows: Services → PostgreSQL
+# 1. Check PostgreSQL is running
+# On Windows: Services → PostgreSQL or Task Manager
 # On macOS: brew services list
 # On Linux: sudo systemctl status postgresql
 
-# Test connection
+# 2. Verify DATABASE_URL format in .env
+# Correct format: postgresql+psycopg2://postgres:PASSWORD@localhost:5432/secondhand_db
+
+# 3. Test connection manually
 psql -U postgres -d secondhand_db
 ```
 
+**Error: "database does not exist"**
+```bash
+# Create the database manually
+psql -U postgres -c "CREATE DATABASE secondhand_db;"
+```
+
 ### Backend Won't Start
+
+**Port 5000 already in use (common on macOS with AirPlay)**
+```bash
+# Option 1: Disable AirPlay Receiver in System Preferences
+# Option 2: Change port in server/app.py (last line):
+# app.run(debug=True, port=5001)
+# Then update frontend .env: VITE_API_BASE=http://localhost:5001
+```
+
+**Python version issues**
 ```bash
 # Check Python version
 python --version  # Should be 3.11+
 
-# Reinstall dependencies
+# If multiple Python versions, use specific version
+python3.11 -m venv .venv
+```
+
+**Missing dependencies**
+```bash
+# Reinstall all dependencies
 pip install -r requirements.txt --force-reinstall
 
-# Check for port conflicts
-# Default port 5000 might be used by AirPlay on macOS
+# If psycopg installation fails on Windows, install build tools:
+# Download: https://visualstudio.microsoft.com/visual-cpp-build-tools/
 ```
 
 ### Frontend Build Errors
+
+**npm install fails**
 ```bash
-# Clear node_modules and reinstall
+# Clear npm cache
+npm cache clean --force
 rm -rf node_modules package-lock.json
 npm install
+```
 
+**Vite build errors**
+```bash
 # Clear Vite cache
 rm -rf node_modules/.vite
+npm run dev
 ```
 
-### Migration Errors
-```bash
-# Reset migrations (DANGER: deletes all data)
-flask db downgrade base
-flask db upgrade
-```
+### Common Issues
+
+**OTP not appearing**
+- Check the backend terminal - OTP is printed to console when `DEV_MODE=true`
+- Look for a 6-digit code in the server logs
+
+**CORS errors**
+- Ensure backend is running on port 5000
+- Check `VITE_API_BASE` in frontend `.env` matches backend URL
+
+**Database tables not created**
+- Tables are created automatically via SQLAlchemy when app starts
+- Check backend logs for any database errors
+- Ensure DATABASE_URL is correct in `.env`
 
 ## Contributing
 

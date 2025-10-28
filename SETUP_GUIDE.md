@@ -4,10 +4,10 @@ This guide will help you set up the project on a new machine in ~10 minutes.
 
 ## Prerequisites Checklist
 
-- [ ] Python 3.11+ installed
-- [ ] Node.js 18+ installed
-- [ ] PostgreSQL 14+ installed and running
-- [ ] Git installed
+- [ ] **Python 3.11+** installed (tested with Python 3.13+)
+- [ ] **Node.js 18+** installed (tested with Node.js 22+)
+- [ ] **PostgreSQL 14+** installed and running (tested with PostgreSQL 18+)
+- [ ] **Git** installed
 
 ## Step-by-Step Setup
 
@@ -15,23 +15,25 @@ This guide will help you set up the project on a new machine in ~10 minutes.
 
 ```bash
 git clone <your-repo-url>
-cd second-hand
+cd secondhand-marketplace
 ```
 
-### 2. Database Setup (5 minutes)
+### 2. Database Setup (2 minutes)
 
 ```bash
-# Start PostgreSQL (if not running)
-# Windows: Check Services
+# Ensure PostgreSQL is running
+# Windows: Check Services or Task Manager
 # macOS: brew services start postgresql
 # Linux: sudo systemctl start postgresql
 
-# Create database
+# Option A: Create database via command line (if psql works without password prompt)
 psql -U postgres -c "CREATE DATABASE secondhand_db;"
 
-# Verify database exists
-psql -U postgres -l | grep secondhand_db
+# Option B: Skip this step - tables will be created automatically when backend starts
+# Just ensure PostgreSQL is running and credentials in .env are correct
 ```
+
+**Note:** The application creates database tables automatically using SQLAlchemy when you first run it.
 
 ### 3. Backend Setup (3 minutes)
 
@@ -41,7 +43,7 @@ cd server
 # Create virtual environment
 python -m venv .venv
 
-# Activate it
+# Activate virtual environment
 # Windows:
 .venv\Scripts\activate
 # macOS/Linux:
@@ -50,24 +52,31 @@ source .venv/bin/activate
 # Install dependencies
 pip install -r requirements.txt
 
-# Setup environment
-cp .env.example .env
+# Setup environment file
+# Windows:
+copy .env.example .env
+# macOS/Linux:
+# cp .env.example .env
 
-# Edit .env - IMPORTANT: Update DATABASE_URL
-# Example: DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/secondhand_db
+# IMPORTANT: Edit .env and update DATABASE_URL
+# Change: DATABASE_URL=postgresql://username:password@localhost:5432/secondhand_db
+# To: DATABASE_URL=postgresql+psycopg2://postgres:YOUR_ACTUAL_PASSWORD@localhost:5432/secondhand_db
+# Note the +psycopg2 - this is required for proper driver routing
 
-# Run migrations
-flask db upgrade
-
-# Start backend
+# Start backend (no migration needed - tables created automatically)
 python app.py
 ```
 
 **Backend should now be running on http://localhost:5000**
 
+**What happens on first run:**
+- Database tables are created automatically via SQLAlchemy
+- Background scheduler starts for negotiation timeout checks
+- Swagger API documentation becomes available at http://localhost:5000/docs
+
 ### 4. Frontend Setup (2 minutes)
 
-Open a **NEW terminal**:
+Open a **NEW terminal** (keep backend running):
 
 ```bash
 cd secondhand-fe
@@ -75,15 +84,24 @@ cd secondhand-fe
 # Install dependencies
 npm install
 
-# Setup environment
-cp .env.example .env
-# No changes needed if backend is on localhost:5000
+# Setup environment file
+# Windows:
+copy .env.example .env
+# macOS/Linux:
+# cp .env.example .env
+# No need to edit - defaults work with localhost:5000 backend
 
-# Start frontend
+# Start frontend development server
 npm run dev
 ```
 
 **Frontend should now be running on http://localhost:5173**
+
+**Tech used:**
+- React 19 with TypeScript
+- Vite 7 (fast hot module replacement)
+- Tailwind CSS v4
+- React Router 7
 
 ## Verify Installation
 
@@ -102,45 +120,93 @@ npm run dev
 
 ## Common Issues
 
-### "psycopg2 installation error"
+### Backend Issues
+
+**"psycopg installation error" or "pg_config not found"**
+
+The project uses `psycopg[binary]` which should work without compilation. If it fails:
+
 ```bash
-# Windows
-pip install psycopg2-binary
+# The binary version should install without issues
+pip install psycopg[binary]==3.2.3
 
-# macOS with Homebrew
-brew install postgresql
-pip install psycopg2
-
-# Linux
-sudo apt-get install libpq-dev
-pip install psycopg2
+# If still failing on Windows, install Visual C++ Build Tools:
+# https://visualstudio.microsoft.com/visual-cpp-build-tools/
 ```
 
-### "Port 5000 already in use" (macOS AirPlay)
-```bash
-# Change Flask port in app.py:
-# app.run(debug=True, port=5001)
+**"Port 5000 already in use" (common on macOS with AirPlay)**
 
-# Update frontend .env:
+```bash
+# Option 1: Disable AirPlay Receiver in System Preferences
+
+# Option 2: Change Flask port in server/app.py (last line):
+# Change: app.run(debug=True)
+# To: app.run(debug=True, port=5001)
+
+# Then update frontend .env:
 # VITE_API_BASE=http://localhost:5001
 ```
 
-### "Database connection failed"
-```bash
-# Test PostgreSQL connection
-psql -U postgres
+**"Database connection failed" or "OperationalError"**
 
-# If password error, update .env with correct password:
-# DATABASE_URL=postgresql://postgres:YOUR_ACTUAL_PASSWORD@localhost:5432/secondhand_db
+```bash
+# 1. Check PostgreSQL is running
+# Windows: Services → look for PostgreSQL
+# macOS: brew services list
+# Linux: sudo systemctl status postgresql
+
+# 2. Verify credentials in .env
+# Must use: postgresql+psycopg2://postgres:PASSWORD@localhost:5432/secondhand_db
+# Note the +psycopg2 part
+
+# 3. Test connection manually
+psql -U postgres -d secondhand_db
+
+# 4. If database doesn't exist, create it
+psql -U postgres -c "CREATE DATABASE secondhand_db;"
 ```
 
-### "npm install fails"
+**"No module named 'flask_migrate'" but it's installed**
+
+The migrations are not actually used - tables are created via SQLAlchemy automatically. This is normal.
+
+### Frontend Issues
+
+**"npm install fails"**
+
 ```bash
-# Clear cache and retry
+# Clear npm cache and reinstall
 npm cache clean --force
 rm -rf node_modules package-lock.json
 npm install
+
+# On Windows, you may need to run terminal as Administrator
 ```
+
+**Vite errors or blank page**
+
+```bash
+# Clear Vite cache
+rm -rf node_modules/.vite
+npm run dev
+
+# Ensure backend is running on port 5000
+# Check browser console for CORS or API errors
+```
+
+### Testing Issues
+
+**OTP code not showing**
+
+- The OTP is printed in the **backend terminal** (not frontend)
+- Look for a 6-digit code when you request OTP
+- Ensure `DEV_MODE=true` in backend `.env`
+
+**CORS errors in browser console**
+
+- Ensure backend is running
+- Check `VITE_API_BASE` matches backend URL (default: http://localhost:5000)
+- Backend has CORS enabled by default via Flask-CORS
 
 ## Next Steps
 

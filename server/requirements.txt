@@ -1,24 +1,39 @@
-# Web framework
+# ==========================
+# Web Framework & Extensions
+# ==========================
 Flask==3.0.3
-flask-cors==4.0.0
-flask-jwt-extended==4.6.0
+Flask-Cors==4.0.0
+Flask-JWT-Extended==4.6.0
 flask-smorest==0.43.0
 Flask-SQLAlchemy==3.1.1
 Flask-APScheduler==1.13.1
-# Database ORM
-SQLAlchemy==2.0.36
-# Use psycopg2-binary for local/dev (precompiled, no pg_config needed)
-# In production, psycopg2 (compiled from source) is often recommended
-psycopg2-binary==2.9.9
+Flask-Migrate==4.1.0
 
-# Database migrations
+# ==================
+# Database & ORM
+# ==================
+SQLAlchemy==2.0.36
 alembic==1.14.0
 
-# Environment variables
-python-dotenv==1.0.1
+# PostgreSQL drivers
+# Note: psycopg is the modern driver (Python 3.13+ compatible)
+# psycopg2-binary is kept for compatibility
+psycopg[binary]==3.2.3
+psycopg2-binary==2.9.9
 
-# Phone number formatting/validation
-phonenumbers==8.13.48
+# ==================
+# Validation & Serialization
+# ==================
+marshmallow==3.22.0
+marshmallow-sqlalchemy==1.1.0
 
-# Scheduler for background jobs
+# ==================
+# Background Jobs & Scheduling
+# ==================
 APScheduler==3.10.4
+
+# ==================
+# Utilities
+# ==================
+python-dotenv==1.0.1
+phonenumbers==8.13.48
